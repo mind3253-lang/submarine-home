@@ -1027,12 +1027,12 @@ async function renderCalendar(){
 calPrev.addEventListener('click',()=>{calOffset=0;renderCalendar()});
 calNext.addEventListener('click',()=>{calOffset=1;renderCalendar()});
 renderCalendar();
-let visitOpenSlots={};
+let visitOpenSlots={},visitOpenSlotsLoaded=false;
 const visitSlotNotice='예약시간을 확인하신 후 다시 작성해 주세요. 별도 이용은 고객센터로 문의해 주세요.';
-async function refreshVisitOpenSlots(){try{const r=await fetch('/api/open-visit-slots',{cache:'no-store'}),j=await r.json();if(!r.ok||!j.ok)throw Error('조회 실패');visitOpenSlots=j.slots||{};return true}catch(e){visitOpenSlots={};return false}}
-function visitDateOpen(date){return Array.isArray(visitOpenSlots[date])&&visitOpenSlots[date].length>0}
-function visitTimeOpen(date,time){const n=Number(String(time||'').replace(/[^1-5]/g,''));return visitDateOpen(date)&&visitOpenSlots[date].includes(n)}
-function renderVisitTimeOptions(select,date,waiver){const selected=select.value,options=visitOpenSlots[date]||[];select.innerHTML='<option value="">선택</option>'+options.map(n=>'<option value="'+(waiver?n:n+'타임')+'">'+n+'타임</option>').join('');if(options.some(n=>String(selected)===(waiver?String(n):n+'타임')))select.value=selected}
+async function refreshVisitOpenSlots(){try{const r=await fetch('/api/open-visit-slots',{cache:'no-store'}),j=await r.json();if(!r.ok||!j.ok)throw Error('조회 실패');visitOpenSlots=j.slots||{};visitOpenSlotsLoaded=true;return true}catch(e){visitOpenSlots={};visitOpenSlotsLoaded=false;return false}}
+function visitDateOpen(date){return visitOpenSlotsLoaded&&(visitOpenSlots[date]??[1,2,3,4,5]).length>0}
+function visitTimeOpen(date,time){const n=Number(String(time||'').replace(/[^1-5]/g,''));return visitDateOpen(date)&&(visitOpenSlots[date]??[1,2,3,4,5]).includes(n)}
+function renderVisitTimeOptions(select,date,waiver){const selected=select.value,options=visitOpenSlotsLoaded?(visitOpenSlots[date]??[1,2,3,4,5]):[];select.innerHTML='<option value="">선택</option>'+options.map(n=>'<option value="'+(waiver?n:n+'타임')+'">'+n+'타임</option>').join('');if(options.some(n=>String(selected)===(waiver?String(n):n+'타임')))select.value=selected}
 function showVisitSlotNotice(){alert(visitSlotNotice)}
 refreshVisitOpenSlots().then(()=>{renderReserveCalendar();renderWaiverDatePicker()});
 let resOffset=0;
