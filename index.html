@@ -343,7 +343,7 @@ function closeMobileMenu(){document.getElementById('mobileMenu')?.classList.remo
 let restoringNav=false;
 (function seedSiteHistory(){if(!history.state||!history.state.submarine){const entryUrl=location.pathname+location.search+location.hash;history.replaceState({view:'home',submarine:true},'',entryUrl);history.pushState({view:'home',submarine:true},'',entryUrl)}})();
 function navPush(state,query){if(restoringNav)return;state.submarine=true;history.pushState(state,'',location.pathname+(query?'?'+query:''))}
-const COMMUNITY_PREVIEW=true;
+const COMMUNITY_PREVIEW=false;
 if(COMMUNITY_PREVIEW){document.querySelectorAll('.community-preview-nav').forEach(x=>x.style.display=x.closest('#mobileMenu')?'contents':'inline-flex')}
 function goHome(){show('home');navPush({view:'home'},'');}
 function openIndependentMenu(){if(!COMMUNITY_PREVIEW)return goHome();show('independentMenu');initIndependentPreview();renderIndependentBoard();navPush({view:'independentMenu'},'view=independent');}
@@ -437,7 +437,7 @@ const TOUR_PREVIEW_POSTS=[];let activeTourType='domestic',TOUR_POSTS=[],activeTo
 function tourEsc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 async function loadTourPosts(){try{const [r,mr]=await Promise.all([fetch('/api/tours',{cache:'no-store'}),fetch('/api/auth/me',{cache:'no-store'})]),j=await r.json(),mj=await mr.json();TOUR_POSTS=r.ok&&j.ok&&Array.isArray(j.posts)?j.posts:[];TOUR_MEMBER=mr.ok&&mj.ok?mj.member:null}catch(e){TOUR_POSTS=[];TOUR_MEMBER=null}}
 async function renderTourAlbum(type){activeTourType=type;await loadTourPosts();const rows=[...TOUR_POSTS,...TOUR_PREVIEW_POSTS].filter(x=>x.type===type),el=document.getElementById('tourAlbumList');el.innerHTML=rows.length?rows.map(x=>{const img=(x.images||[])[0]||'';return '<article class="tour-album-row" onclick="openTourDetail(\''+x.id+'\')"><div class="tour-thumb">'+(img?'<img src="'+img+'" alt="">':'')+'</div><div class="tour-info"><div class="tour-title">'+tourEsc(x.title)+'</div><div class="tour-meta"><span><b>여행지</b> '+tourEsc(x.place)+'</span><span><b>일정</b> '+tourEsc(x.startDate)+' ~ '+tourEsc(x.endDate)+'</span><span><b>모집인원</b> '+Number(x.joined||0)+'/'+Number(x.capacity||0)+'명</span><span class="tour-status">'+tourEsc(x.status||'모집중')+'</span><span>'+tourEsc(x.author||'회원')+'</span></div></div></article>'}).join(''):'<p class="note" style="padding:28px 0">등록된 투어 모집글이 없습니다.</p>'}
-function openTourBoard(type){show('tourBoard');const overseas=type==='overseas';tourListView.style.display='block';tourDetailView.classList.remove('active');tourWriteView.classList.remove('active');tourBoardTitle.textContent=overseas?'해외 다이빙 투어':'국내 다이빙 투어';tourBoardType.textContent=overseas?'해외 투어 모집':'국내 투어 모집';renderTourAlbum(type);navPush({view:'tourBoard',tourType:type},'view=tour-'+type)}
+function openTourBoard(type){if(!COMMUNITY_PREVIEW)return goHome();show('tourBoard');const overseas=type==='overseas';tourListView.style.display='block';tourDetailView.classList.remove('active');tourWriteView.classList.remove('active');tourBoardTitle.textContent=overseas?'해외 다이빙 투어':'국내 다이빙 투어';tourBoardType.textContent=overseas?'해외 투어 모집':'국내 투어 모집';renderTourAlbum(type);navPush({view:'tourBoard',tourType:type},'view=tour-'+type)}
 function findTourPost(id){return [...TOUR_POSTS,...TOUR_PREVIEW_POSTS].find(v=>String(v.id)===String(id))}
 let tourReplyParent='';
 function tourCommentHtml(rows){
@@ -1066,11 +1066,9 @@ document.querySelectorAll('.reserveType').forEach(e=>e.addEventListener('click',
 reserveTime.addEventListener('change',()=>clearFieldError(reserveTime));reservePeople.addEventListener('change',()=>clearFieldError(reservePeople));
 
 openEducationFromUrl();
-if(COMMUNITY_PREVIEW){
- history.scrollRestoration='manual';
- window.addEventListener('load',()=>{show('home');requestAnimationFrame(()=>window.scrollTo(0,0));});
- window.addEventListener('pageshow',()=>requestAnimationFrame(()=>window.scrollTo(0,0)));
-}
+history.scrollRestoration='manual';
+window.addEventListener('load',()=>{show('home');requestAnimationFrame(()=>window.scrollTo(0,0));});
+window.addEventListener('pageshow',()=>requestAnimationFrame(()=>window.scrollTo(0,0)));
 function openLoginChoice(){document.getElementById('loginChoice').style.display='flex'}
 let localAuthMode='login';
 function openLocalAuth(mode){localAuthMode=mode;document.getElementById('loginChoice').style.display='none';document.getElementById('localAuthModal').style.display='flex';document.getElementById('localNameWrap').style.display=mode==='register'?'block':'none';document.getElementById('localAuthTitle').textContent=mode==='register'?'회원가입':'일반 로그인';document.getElementById('localAuthSubmit').textContent=mode==='register'?'가입하기':'로그인';document.getElementById('localAuthSubmit').onclick=submitLocalAuth}
