@@ -94,6 +94,16 @@ const weekend=[0,6].includes(new Date(String(d.date)+"T12:00:00+09:00").getUTCDa
   }
 }
 
+// Accept legacy scuba registrations without weakening the discipline/image requirement.
+function normalizeLicenseDiscipline(value) {
+  const type=String(value||"").trim();
+  return type==="스쿠버"?"스쿠버다이빙":type;
+}
+function matchingWaiverLicenses(certs,discipline) {
+  const target=normalizeLicenseDiscipline(discipline);
+  if(!["프리다이빙","스쿠버다이빙","머메이드"].includes(target))return [];
+  return certs.filter(x=>x&&normalizeLicenseDiscipline(x.type)===target&&String(x.level||"").trim()!==""&&String(x.level||"").trim()!=="없음"&&String(x.imageUrl||"").startsWith("https://"));
+}
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -998,7 +1008,7 @@ export default {
         const storedMember=storedMembers.find(x=>(String(x.provider||"")===String(member.provider||"")&&String(x.id||"")===String(member.id||""))||(member.memberNo&&String(x.memberNo||"")===String(member.memberNo)))||{};
         const certs=Array.isArray(storedMember.licenses)?storedMember.licenses:[];
         const discipline=String(data.discipline||"");
-        const licenseMatches=certs.filter(x=>String(x.type||"").includes(discipline)&&String(x.level||"")!=="없음"&&String(x.imageUrl||"").startsWith("https://"));
+        const licenseMatches=matchingWaiverLicenses(certs,discipline);
         if(data.waiverCode==="D-1"&&String(data.useType||"펀다이빙")!=="강습"&&!licenseMatches.length)return Response.json({ok:false,error:"펀다이빙 약정서는 마이페이지에서 해당 종목 자격증 이미지를 등록한 회원만 제출할 수 있습니다."},{status:403});
         const rows=await readWaivers(), now=new Date().toISOString();if(data.waiverCode==="D-2"||(data.waiverCode==="D-1"&&String(data.useType||"")==="강습")){const io=await env.IMAGES.get("system/instructors.json"),registered=io?JSON.parse(await io.text()):[];if(!registered.some(x=>String(x.name||"").trim()===String(data.instructorName||"").trim()))return Response.json({ok:false,error:"등록된 강사를 선택해 주세요."},{status:400});}
         const row={id:crypto.randomUUID(),waiverCode:data.waiverCode,useType:String(data.useType||""),lessonDate:String(data.lessonDate),lessonTime:data.waiverCode==="D-3"?"":String(data.lessonTime).charAt(0),discipline:data.waiverCode==="D-3"?"":discipline,licenseImages:data.waiverCode!=="D-3"?licenseMatches.map(x=>({type:String(x.type||""),level:String(x.level||""),imageUrl:String(x.imageUrl||"")})):[],educationLevel:data.waiverCode==="D-2"?String(data.educationLevel||""):"",instructorName:(data.waiverCode==="D-2"||String(data.useType||"")==="강습")?String(data.instructorName||"").trim().slice(0,100):"",memberNo:member.memberNo||"",memberName:member.name||"회원",provider:member.provider||"",memberId:member.id||"",agreementHtml:String(data.agreementHtml||"").slice(0,200000),signatureData:String(data.signatureData||"").slice(0,500000),submittedAt:now,hold:false};

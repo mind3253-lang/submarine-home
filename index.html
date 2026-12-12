@@ -1082,7 +1082,7 @@ async function withdrawMember(){
   if(!r.ok||!j.ok){alert(j.error||'회원탈퇴 처리에 실패했습니다.');return}
   alert('회원탈퇴가 완료되었습니다.');location.href='/';
 }
-const licenseTypes=['프리다이빙','머메이드','스쿠버'],licenseLevels=['없음','1레벨','2레벨','3레벨','4레벨','강사'];let licenseSignupMode=false;
+const licenseTypes=['프리다이빙','머메이드','스쿠버다이빙'],licenseLevels=['없음','1레벨','2레벨','3레벨','4레벨','강사'];let licenseSignupMode=false;
 function renderLicenseChecklist(){const box=document.getElementById('licenseChecklist');box.innerHTML=licenseTypes.map((t,ti)=>'<div class="license-type-box" style="margin:14px 0;padding:16px;border:1px solid #e1e6ea;border-radius:10px"><strong>'+t+'</strong><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:10px">'+licenseLevels.map((l,li)=>'<label style="cursor:pointer"><input type="radio" name="lic-'+ti+'" class="lic-check" data-type="'+t+'" data-level="'+l+'" '+(li===0?'checked':'')+' onchange="updateLicenseBox(this)"> '+l+'</label>').join('')+'</div><div class="lic-image-slot" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #e1e6ea"><label>라이선스 이미지 <input type="file" accept="image/*" class="lic-upload"></label></div></div>').join('')}
 function updateLicenseBox(el){const box=el.closest('.license-type-box'),slot=box.querySelector('.lic-image-slot');slot.style.display=el.dataset.level==='없음'?'none':'block';if(el.dataset.level==='없음')slot.querySelector('input').value=''}
 function openLicenseProfile(signup=false){licenseSignupMode=!!signup;renderLicenseChecklist();document.getElementById('licenseProfileModal').style.display='flex'}

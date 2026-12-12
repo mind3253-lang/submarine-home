@@ -13,6 +13,8 @@ jobs:
           node-version: '22'
       - name: Check worker syntax
         run: node --check worker.js
+      - name: Execute waiver license regression tests
+        run: node tests/waiver-license.mjs
       - name: Execute booking coordinator integration tests
         run: node tests/booking-coordinator.mjs
       - name: Check homepage inline JavaScript syntax
