@@ -3,10 +3,13 @@ const code=fs.readFileSync('worker.js','utf8');const classCode=code.slice(0,code
 const {BookingCoordinator}=await import('data:text/javascript;base64,'+Buffer.from(classCode).toString('base64'));
 const store=new Map();const puts=new Map();const env={IMAGES:{async get(k){return store.has(k)?{async text(){return store.get(k)}}:null},async put(k,v){store.set(k,v);puts.set(k,(puts.get(k)||0)+1)}}};
 const member={memberNo:'I01',name:'Instructor',point:200000,cash:0};store.set('system/members.json',JSON.stringify([member]));store.set('system/instructors.json',JSON.stringify([{memberNo:'I01',name:'Instructor'}]));
-store.set('system/open-visit-slots.json',JSON.stringify({'2026-10-19':[1,2,3]}));
+// Use a future weekday so cancellation checks do not expire with calendar time.
+const date=new Date(Date.now()+7*86400000);const dateFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});const weekdayFmt=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',weekday:'short'});while(!['Tue','Wed','Thu'].includes(weekdayFmt.format(date)))date.setUTCDate(date.getUTCDate()+1);const bookingDate=dateFmt.format(date);
+store.set('system/open-visit-slots.json',JSON.stringify({[bookingDate]:[1,2,3]}));
+store.set('system/closed-visit-slots.json',JSON.stringify({[bookingDate]:[4]}));
 const coordinator=new BookingCoordinator({},env);
 async function send(payload){const response=await coordinator.fetch({async json(){return payload}});return {status:response.status,body:await response.json()}}
-const booking={date:'2026-10-19',time:'1타임',type:'강습',people:2,instructorName:'Instructor'};
+const booking={date:bookingDate,time:'1타임',type:'강습',discipline:'프리다이빙',people:2,instructorName:'Instructor'};
 const p={member:{memberNo:'I01',name:'Instructor'},booking,idempotencyKey:'fixed-booking-key-0001'};
 const [first,duplicate]=await Promise.all([send(p),send(p)]);
 assert.equal(first.body.ok,true);assert.equal(duplicate.body.ok,true);assert.equal(first.body.reservation.id,duplicate.body.reservation.id);
@@ -25,7 +28,7 @@ const impossibleDate=await send({member:{memberNo:'I01'},booking:{...booking,dat
 const wrongType=await send({member:{memberNo:'I01'},booking:{...booking,type:'잘못된구분'},idempotencyKey:'wrong-type-0000000005'});assert.equal(wrongType.status,400);
 const adminMalformed=await send({action:'adminAdd'});assert.equal(adminMalformed.status,400);
 
-const admin=await send({action:'adminAdd',booking:{date:'2026-10-19',time:'2타임',type:'강습',people:3,instructorName:'Instructor'}});assert.equal(admin.body.ok,true);assert.equal(admin.body.reservation.ticketDeducted,false);
+const admin=await send({action:'adminAdd',booking:{date:bookingDate,time:'2타임',type:'강습',discipline:'프리다이빙',people:3,instructorName:'Instructor'}});assert.equal(admin.body.ok,true);assert.equal(admin.body.reservation.ticketDeducted,false);
 assert.equal(JSON.parse(store.get('system/members.json'))[0].point,120000);
 const cancel=await send({action:'cancelRequest',reservationId:first.body.reservation.id,memberNo:'I01',memberName:'Instructor'});assert.equal(cancel.body.ok,true);
 const complete=await send({action:'complete',requestId:JSON.parse(store.get('system/service-requests.json'))[0].id});assert.equal(complete.body.ok,true);
