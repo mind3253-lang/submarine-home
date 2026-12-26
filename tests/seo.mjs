@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 const source=fs.readFileSync('worker.js','utf8');
-const {default:worker,seoAnalyticsSummary,seoComparison}=await import('data:text/javascript;base64,'+Buffer.from(source+'\nexport {seoAnalyticsSummary,seoComparison};').toString('base64'));
+const {default:worker,seoAnalyticsSummary,seoComparison,aiSource}=await import('data:text/javascript;base64,'+Buffer.from(source+'\nexport {seoAnalyticsSummary,seoComparison,aiSource};').toString('base64'));
 const counts={freediving:46,junior:21,scuba:56,mermaid:58};
 const posts=Object.entries(counts).flatMap(([cat,n])=>Array.from({length:n},(_,j)=>({id:cat+'-1-'+(j+1),title:'교육자료 '+cat+' '+(j+1),published:true,bodyHtml:'<h2>기초 내용</h2><p>본문 내용</p><h2>추가 내용</h2><p>내용 설명</p><img src="https://example.test/public.jpg" alt="자료 사진"><script>bad()</script>',image:'https://example.test/cover.jpg',createdAt:'2026-09-01',updatedAt:'2026-12-01'})));
 posts.push({id:'draft-1',title:'draft',published:false,bodyHtml:'<p>private</p>'},{...posts[0]},{id:'../bad',title:'invalid',bodyHtml:'hidden'});
@@ -28,3 +28,31 @@ const track=(event)=>req('/api/analytics/track',{method:'POST',headers:{'Content
 const rx=await Promise.all([track('pageview'),track('register_complete')]);assert(rx.every(r=>r.status===200));const key=[...records.keys()].find(k=>k.startsWith('analytics/'));const stored=JSON.parse(records.get(key));assert.equal(stored.length,2);assert(stored.some(x=>x.event==='pageview')&&stored.some(x=>x.event==='register_complete'));
 for(const f of ['index.html','admin.html']){for(const m of fs.readFileSync(f,'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(/application\/ld\+json/.test(m[1]))JSON.parse(m[2]);else new vm.Script(m[2],{filename:f})}}
 console.log('PASS: 196 sitemap paths, image sitemap, 195 public page responses, rate source, legacy redirect, privacy, anonymous conversion cohort, KST comparison, concurrent tracking, inline syntax');
+
+// GEO: every existing service page shows the same human-readable FAQ and JSON-LD, no new URLs.
+const servicePaths=['/diving/visit','/freediving','/diving/scuba','/diving/junior-freediving','/diving/mermaid','/diving/15m-pool','/diving/underwater-filming','/diving/rates-and-reservations'];
+const rootBusiness=JSON.parse(root.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
+const esc=v=>String(v).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+for(const path of servicePaths){
+  const r=await req(path,{headers:{"User-Agent":"OAI-SearchBot"}});
+  assert.equal(r.status,200,path);
+  const body=await r.text(),data=JSON.parse(body.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
+  const faq=data.find(x=>x["@type"]==="FAQPage"),business=data.find(x=>x["@id"]===rootBusiness["@id"]);
+  assert(faq.mainEntity.length>=2);
+  for(const item of faq.mainEntity){assert(body.includes('<h3>'+esc(item.name)+'</h3>'));assert(body.includes('<p>'+esc(item.acceptedAnswer.text)+'</p>'));}
+  assert.equal(business.description,rootBusiness.description);assert.equal(business.email,rootBusiness.email);
+  assert.equal(business.telephone,rootBusiness.telephone);assert.deepEqual(business.address,rootBusiness.address);
+}
+assert((await (await req('/diving/')).text()).includes('최대 수심 15m 실내 다이빙풀'));
+assert(guide.includes('5타임은 대관 시'));
+const bots=fs.readFileSync('robots.txt','utf8');
+for(const name of ['OAI-SearchBot','PerplexityBot','Googlebot','bingbot','Yeti'])assert(bots.includes('User-agent: '+name));
+assert.equal((bots.match(/Disallow: \/api\//g)||[]).length,2);
+for(const [ref,utm,expected] of [['https://chatgpt.com/c/a','','ChatGPT'],['https://gemini.google.com/app','','Gemini'],['https://www.perplexity.ai/','','Perplexity'],['https://claude.ai/chat','','Claude'],['https://copilot.microsoft.com/','','Copilot'],['','chatgpt.com','ChatGPT'],['https://www.google.com/search','',''],['https://gemini.google.com.bad.example/','',''],['','__proto__','']])assert.equal(aiSource(ref,utm),expected);
+const geo=seoAnalyticsSummary([{sid:'a',page:'/',route:'AI · ChatGPT'},{sid:'a',page:'/diving/visit',route:'AI · ChatGPT'},{sid:'b',page:'/academy/freediving',route:'AI · Gemini'},{sid:'c',page:'/',route:'구글 검색'},{sid:'d',page:'/',route:'직접접속'}]).geo;
+assert.equal(geo.views,3);assert.equal(geo.sessions,2);assert.equal(geo.providers.length,2);
+const trackAi=await req('/api/analytics/track',{method:'POST',headers:{'Content-Type':'application/json','User-Agent':'Regression human browser','CF-Connecting-IP':'192.0.2.2'},body:JSON.stringify({sid:'geo-test',page:'/',event:'pageview',referrer:'https://gemini.google.com/app'})});
+assert.equal(trackAi.status,200);assert(JSON.parse(records.get(key)).some(x=>x.sid==='geo-test'&&x.route==='AI · Gemini'));
+const before=puts.length;const botReq=await req('/api/analytics/track',{method:'POST',headers:{'Content-Type':'application/json','User-Agent':'ChatGPT-User'},body:JSON.stringify({sid:'bot',page:'/'})});
+assert.equal((await botReq.json()).excluded,true);assert.equal(puts.length,before);
+console.log('PASS: 8 service FAQs, matching public schema, crawler groups, genuine AI-referrer classification, AI session deduplication and nonhuman visit exclusion');
